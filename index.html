@@ -42,9 +42,26 @@
       <!-- Products Grid -->
       <div id="productsContainer" class="products-grid"></div>
 
+      <!-- Product Description -->
+      <section
+        class="product-description-section"
+        aria-labelledby="productDescriptionHeading"
+      >
+        <h2 id="productDescriptionHeading">Product Description</h2>
+        <div id="productDescription" aria-live="polite">
+          <p>Select a product to view its description.</p>
+        </div>
+      </section>
+
       <!-- Selected Products -->
       <div class="selected-products">
-        <h2>Selected Products</h2>
+        <div class="selected-products-heading">
+          <h2>Selected Products</h2>
+          <button id="clearSelectedProducts" class="clear-products-btn" type="button">
+            Clear all
+          </button>
+        </div>
+        <p id="selectionStatus" class="selection-status" role="status" aria-live="polite"></p>
         <div id="selectedProductsList"></div>
         <button id="generateRoutine" class="generate-btn">
           <i class="fa-solid fa-wand-magic-sparkles"></i> Generate Routine
@@ -54,7 +71,13 @@
       <!------- Chat Area ------->
       <section class="chatbox">
         <h2>Let's Build Your Routine</h2>
-        <div id="chatWindow" class="chat-window"></div>
+        <div
+          id="chatWindow"
+          class="chat-window"
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions"
+        ></div>
 
         <form id="chatForm" class="chat-form">
           <label for="userInput" class="visually-hidden">Message</label>
