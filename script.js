@@ -11,8 +11,10 @@ const chatForm = document.getElementById("chatForm");
 const chatWindow = document.getElementById("chatWindow");
 const userInput = document.getElementById("userInput");
 const sendButton = document.getElementById("sendBtn");
+const generateRoutineButton = document.getElementById("generateRoutine");
 const selectedProductsStorageKey = "lorealRoutineSelectedProducts";
 let displayedProducts = [];
+let requestInProgress = false;
 
 /* Restore previously selected products from local storage */
 function loadSelectedProducts() {
@@ -140,6 +142,8 @@ function displaySelectedProducts() {
   });
 
   clearSelectedProductsButton.disabled = selectedProducts.length === 0;
+  generateRoutineButton.disabled =
+    selectedProducts.length === 0 || requestInProgress;
 }
 
 /* Save the current selection so it is available after a page reload */
@@ -277,13 +281,10 @@ function displayChatMessage(speaker, content, className) {
   chatWindow.scrollTop = chatWindow.scrollHeight;
 }
 
-/* Send the user's message and selected products to the Cloudflare Worker */
-chatForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-
-  const userMessage = userInput.value.trim();
-  if (!userMessage) {
-    return;
+/* Send a user request and selected-product context to the Cloudflare Worker */
+async function sendMessageToAdvisor(userMessage, requestContent) {
+  if (requestInProgress) {
+    return false;
   }
 
   const productContext =
@@ -295,12 +296,14 @@ chatForm.addEventListener("submit", async (e) => {
           )
           .join("\n")
       : "No products are selected.";
-  const messageContent = `Selected products:\n${productContext}\n\nUser message: ${userMessage}`;
+  const messageContent = `${requestContent}\n\nSelected products:\n${productContext}`;
 
   messages.push({ role: "user", content: messageContent });
   displayChatMessage("You", userMessage, "user-message");
+  requestInProgress = true;
   sendButton.disabled = true;
   userInput.disabled = true;
+  displaySelectedProducts();
 
   try {
     const response = await fetch(workerUrl, {
@@ -321,7 +324,7 @@ chatForm.addEventListener("submit", async (e) => {
 
     messages.push({ role: "assistant", content: assistantReply });
     displayChatMessage("Advisor", assistantReply, "assistant-message");
-    userInput.value = "";
+    return true;
   } catch (error) {
     messages.pop();
     const errorMessage =
@@ -331,9 +334,43 @@ chatForm.addEventListener("submit", async (e) => {
       `Unable to get a response. ${errorMessage}`,
       "error-message",
     );
+    return false;
   } finally {
+    requestInProgress = false;
     sendButton.disabled = false;
     userInput.disabled = false;
+    displaySelectedProducts();
+  }
+}
+
+/* Send follow-up questions from the chat form */
+chatForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const userMessage = userInput.value.trim();
+  if (!userMessage) {
+    return;
+  }
+
+  const sent = await sendMessageToAdvisor(
+    userMessage,
+    `User message: ${userMessage}`,
+  );
+  if (sent) {
+    userInput.value = "";
     userInput.focus();
   }
+});
+
+/* Generate a routine directly from the selected products */
+generateRoutineButton.addEventListener("click", async () => {
+  if (selectedProducts.length === 0) {
+    selectionStatus.textContent = "Select at least one product to generate a routine.";
+    return;
+  }
+
+  await sendMessageToAdvisor(
+    "Create a routine using my selected products.",
+    "Create a personalized routine using only the selected products. Organize them in a sensible order and explain when and how to use each one. Do not add products or make claims beyond the information provided.",
+  );
 });
